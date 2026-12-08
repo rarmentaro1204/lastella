@@ -89,6 +89,11 @@
   status = 404
   force = true
 [[redirects]]
+  from = "/js/views-import.js"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
   from = "/js/views-editor.js"
   to = "/404.html"
   status = 404

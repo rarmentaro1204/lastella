@@ -128,9 +128,9 @@ function viewSettings() {
       <table class="tb" style="margin-top:12px"><thead><tr><th>Momento</th><th>Piano A</th><th>Piano B</th><th></th></tr></thead><tbody>${l.spazi.map((sp, j) => `<tr><td><input type="text" ${sb(`locations.${i}.spazi.${j}.momento`)} value="${esc(sp.momento)}"></td><td><input type="text" ${sb(`locations.${i}.spazi.${j}.a`)} value="${esc(sp.a)}"></td><td><input type="text" ${sb(`locations.${i}.spazi.${j}.b`)} value="${esc(sp.b)}"></td><td>${delBtn(`locations.${i}.spazi`, j, '✕')}</td></tr>`).join('')}</tbody></table>
       <div style="margin-top:8px">${addBtn(`locations.${i}.spazi`, 'spazio', '＋ Aggiungi momento')}</div></details>`).join('') || '<div class="empty">Nessuna location. Creane una.</div>'}`;
   if (tab === 'addon') return head + `<div class="row" style="margin-bottom:12px"><h3>Add-on</h3>${addBtn('addons', 'addon', '＋ Nuovo add-on', 'style="margin-left:auto"')}</div><p class="hint" style="margin-bottom:12px">Servizi aggiuntivi selezionabili in ogni evento. Puoi aggiungerli, modificarli o toglierli.</p>
-    ${s.addons.map((a, i) => { const mode = a.quota ? 'quota' : a.perOra ? 'ora' : 'persona'; return `<details class="cedit" data-k="addons.${i}" ${UI.open.has('addons.' + i) ? 'open' : ''}><summary><span style="flex:1">${esc(a.nome)}</span><span class="pill">${mode === 'quota' ? 'su quotazione' : mode === 'ora' ? 'all\'ora' : (a.varianti && a.varianti.length ? 'varianti' : eur(a.prezzo) + ' / pers')}</span>${delBtn('addons', i)}</summary>
+    ${s.addons.map((a, i) => { const mode = a.forfait ? 'forfait' : a.quota ? 'quota' : a.perOra ? 'ora' : 'persona'; return `<details class="cedit" data-k="addons.${i}" ${UI.open.has('addons.' + i) ? 'open' : ''}><summary><span style="flex:1">${esc(a.nome)}</span><span class="pill">${mode === 'quota' ? 'su quotazione' : mode === 'ora' ? 'all\'ora' : (a.varianti && a.varianti.length ? 'varianti' : eur(a.prezzo) + ' / pers')}</span>${delBtn('addons', i)}</summary>
       <div class="fields" style="margin-top:12px">${tin('Nome', `addons.${i}.nome`, a.nome, { w2: 1 })}${tin('Categoria', `addons.${i}.cat`, a.cat)}
-        <div class="field"><label>Tipo di prezzo</label><select data-addon-mode="${i}"><option value="persona" ${mode === 'persona' ? 'selected' : ''}>€ a persona</option><option value="ora" ${mode === 'ora' ? 'selected' : ''}>€ all'ora</option><option value="quota" ${mode === 'quota' ? 'selected' : ''}>Su quotazione (forfait)</option></select></div>
+        <div class="field"><label>Tipo di prezzo</label><select data-addon-mode="${i}"><option value="persona" ${mode === 'persona' ? 'selected' : ''}>€ a persona</option><option value="ora" ${mode === 'ora' ? 'selected' : ''}>€ all'ora</option><option value="forfait" ${mode === 'forfait' ? 'selected' : ''}>€ forfait (importo fisso)</option><option value="quota" ${mode === 'quota' ? 'selected' : ''}>Su quotazione (forfait)</option></select></div>
         ${mode === 'quota' || (a.varianti && a.varianti.length) ? '' : tin(mode === 'ora' ? '€ all\'ora' : '€ a persona', `addons.${i}.prezzo`, a.prezzo, { type: 'number', step: '0.5' })}
         ${mode === 'persona' ? tin('Minimo persone (facoltativo)', `addons.${i}.minPers`, a.minPers, { type: 'number' }) : ''}
         <div class="field wide"><label>Descrizione</label><textarea ${sb(`addons.${i}.desc`)}>${esc(a.desc || '')}</textarea></div>
@@ -150,8 +150,8 @@ function viewSettings() {
 }
 document.addEventListener('change', e => {
   const sel = e.target.closest('[data-addon-mode]'); if (!sel) return;
-  const a = S.settings.addons[+sel.dataset.addonMode]; delete a.quota; delete a.perOra;
-  if (sel.value === 'quota') a.quota = true; else if (sel.value === 'ora') a.perOra = true;
+  const a = S.settings.addons[+sel.dataset.addonMode]; delete a.quota; delete a.perOra; delete a.forfait;
+  if (sel.value === 'quota') a.quota = true; else if (sel.value === 'ora') a.perOra = true; else if (sel.value === 'forfait') a.forfait = true;
   save(); rr();
 });
 ACTIONS.backup = () => { download(`lastella-backup-${new Date().toISOString().slice(0, 10)}.json`, new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' })); };
@@ -176,7 +176,7 @@ function viewCatalog() {
   const years = [...new Set([cur, cur + 1, ...Object.keys(S.settings.catalogs).map(Number)])].sort();
   const C = catalogByYear(y), b = `catalogs.${y}`;
   const head = `<div class="secthead"><div><h1>Catalogo menù</h1><p>Il menù dell'anno: isole, piatti a tavola, dolci, bevande e allestimenti che i clienti possono scegliere. Ogni evento usa il catalogo dell'anno della sua data. Quando esce il nuovo menù, creane l'anno e aggiornalo qui.</p></div></div>
-    <div class="row" style="margin-bottom:6px">${years.map(yy => `<a class="btn ${yy === y ? '' : 'alt'}" href="#/catalog/${yy}/${tab}">${yy}${yy === cur ? ' · anno in corso' : yy === cur + 1 ? ' · anno futuro' : ''}</a>`).join('')}<button class="btn sm alt" data-act="cat-newyear">＋ Nuovo anno</button><button class="btn sm sand right" data-act="cat-std" title="Compila le quantità standard (a persona e scarto) delle materie prime che ne sono prive">Compila quantità standard</button></div>
+    <div class="row" style="margin-bottom:6px">${years.map(yy => `<a class="btn ${yy === y ? '' : 'alt'}" href="#/catalog/${yy}/${tab}">${yy}${yy === cur ? ' · anno in corso' : yy === cur + 1 ? ' · anno futuro' : ''}</a>`).join('')}<button class="btn sm alt" data-act="cat-newyear">＋ Nuovo anno</button><button class="btn sm right" data-act="im-preview" title="Aggiorna piatti, isole, dolci, vini e servizi dal menù degustazione">⟳ Aggiorna dal menù degustazione</button><button class="btn sm sand" data-act="cat-std" title="Compila le quantità standard (a persona e scarto) delle materie prime che ne sono prive">Compila quantità standard</button></div>
     <div class="tabs">${CAT_TABS.map(([k, t]) => `<a href="#/catalog/${y}/${k}" class="${tab === k ? 'on' : ''}">${t}</a>`).join('')}</div>`;
   let body = '';
   if (tab === 'aperitivo') body = `<div class="row" style="margin-bottom:10px"><h3>Isole d'aperitivo</h3><span class="right">${addBtn(`${b}.isole`, 'isola', '＋ Isola show-cooking', 'data-tipo="show"')} ${addBtn(`${b}.isole`, 'isola', '＋ Isola a passaggio', 'data-tipo="passaggio"')}</span></div>

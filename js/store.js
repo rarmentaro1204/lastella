@@ -371,6 +371,7 @@ function computeQuote(E) {
       if (!f) warnings.push(`${a.nome}: importo da quotare (inseriscilo nella sezione Add-on).`);
       return;
     }
+    if (a.forfait) { const f = (sx.prezzo !== undefined && sx.prezzo !== '' && sx.prezzo !== null) ? Number(sx.prezzo) : Number(a.prezzo) || 0; add('Servizi aggiuntivi', label + ' (forfait)', 1, f, f); return; }
     const base = v ? Number(v.prezzo) : Number(a.prezzo);
     const unit = (sx.prezzo !== undefined && sx.prezzo !== '' && sx.prezzo !== null) ? Number(sx.prezzo) : base;
     const qty = addonQty(E, a, sx);
