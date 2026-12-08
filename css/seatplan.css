@@ -59,3 +59,12 @@ body.sp-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
 .pvh { text-align: center; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted, #78716a); padding: 4px 0; }
 .pvd { min-height: 78px; border: 1px solid var(--line, #ddd6cc); border-radius: 6px; padding: 4px 6px; background: #fff; cursor: pointer; font-size: 12px; overflow: hidden; }
 .pvd.off { background: transparent; border: 0; cursor: default; } .pvd.has { background: #f3f7ef; border-color: #b8cdb0; } .pvd.sel { outline: 2px solid var(--navy, #2e3540); } .pvd.today b { color: #b2412b; }
+
+.sp-tools { display: inline-flex; background: #ece5db; border-radius: 10px; padding: 3px; gap: 2px; }
+.sp-tools button { border: 0; background: transparent; border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 12.5px; cursor: pointer; color: var(--navy, #2e3540); }
+.sp-tools button.on { background: #fff; box-shadow: 0 1px 4px #2e354026; font-weight: 700; }
+.sp-canvas { touch-action: none; }
+.sp-canvas.tool-pan, .sp-canvas.tool-pan .sp-th, .sp-canvas.tool-pan .sp-tb, .sp-canvas.tool-pan .sp-map { cursor: grab; }
+.sp-canvas.tool-move .sp-th, .sp-canvas.tool-move .sp-tb, .sp-canvas.tool-move .sp-map { cursor: move; }
+body.sp-panning, body.sp-panning * { cursor: grabbing !important; user-select: none; }
+.sp-canvas .sp-seat.f { cursor: grab; }

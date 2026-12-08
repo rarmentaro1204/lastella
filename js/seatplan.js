@@ -25,7 +25,7 @@ const SeatPlan = (() => {
     return o;
   }
   const flagHtml = (f, max) => { const shown = f.slice(0, max || 99), more = f.length - shown.length; return shown.map(([i, l, c]) => `<span class="fl ${c}">${i} ${esc(l)}</span>`).join('') + (more > 0 ? `<span class="fl">+${more}</span>` : ''); };
-  const S = { sel: null, selT: null, q: '', tab: 'free', det: true, zoom: 0.75, auto: true };
+  const S = { sel: null, selT: null, q: '', tab: 'free', det: true, zoom: 0.75, auto: true, tool: 'pan' };   // tool: 'pan' = puntatore (scorre la mappa), 'move' = mano (sposta i tavoli)
   let drag = null;
   const H = () => (SeatPlan.host ? SeatPlan.host() : null);
   const msg = (h, m) => (h.toast ? h.toast(m) : alert(m));
@@ -153,9 +153,9 @@ const SeatPlan = (() => {
     if (ensurePos(h, !h.fixed) && h.change && !h.fixed) h.change();      // le posizioni calcolate vengono salvate: stessa sala per tutti
     const [w, ht] = roomSize(h); setTimeout(autoFit, 0);
     return `<div class="spw" id="sp-root"><aside class="sp-list noprint"><input type="text" id="sp-q" placeholder="🔍 Cerca invitato…" value="${esc(S.q)}" autocomplete="off"><div class="sp-tabs" id="sp-tabs">${tabsHtml(h)}</div><div class="sp-items" id="sp-items">${listHtml(h)}</div>
-      <p class="hint" style="margin:6px 2px 0">${h.ro ? 'Sola lettura.' : h.fixed ? 'Trascina un invitato su un posto (o toccalo e poi tocca il posto). Trascina un invitato seduto su un altro posto per scambiarli, o qui per liberarlo. I tavoli sono disposti da La Stella.' : 'Trascina un invitato su un posto (o toccalo e poi tocca il posto). Trascina il tavolo dal suo titolo per spostarlo in sala. Trascina un invitato seduto su un altro posto per scambiarli, o qui per liberarlo.'}</p></aside>
-      <section class="sp-main"><div class="sp-bar noprint">${h.ro || h.fixed ? '' : `<button class="btn alt sm" data-spa="add" data-f="tondo">＋ Tavolo tondo <small>(8–12)</small></button><button class="btn alt sm" data-spa="add" data-f="rett">＋ Tavolo rettangolare</button><button class="btn sand sm" data-spa="auto">Assegna automaticamente</button><button class="btn alt sm" data-spa="reflow" title="Rimette in ordine i tavoli in sala">Riordina</button>`}<button class="btn alt sm" data-spa="det" title="Mostra o nasconde nomi ed esigenze accanto ai posti">${S.det ? '☑' : '☐'} Nomi ed esigenze</button>${h.print ? '<button class="btn alt sm" data-spa="print">🖨 Stampa</button>' : ''}<span class="sp-zoom" title="Zoom (anche Ctrl + rotellina)"><button data-spa="zout">−</button><b id="sp-zl">${Math.round(S.zoom * 100)}%</b><button data-spa="zin">＋</button><button data-spa="zfit">Adatta</button></span><span class="sp-stats" id="sp-stats">${statsHtml(h)}</span></div>
-      <div class="sp-canvas" id="sp-canvas"><div class="sp-zw" id="sp-zw" style="width:${w * S.zoom}px;height:${ht * S.zoom}px"><div class="sp-room" id="sp-room" style="width:${w}px;height:${ht}px;transform:scale(${S.zoom})">${roomHtml(h)}</div></div></div></section></div>`;
+      <p class="hint" style="margin:6px 2px 0">${h.ro ? 'Sola lettura.' : h.fixed ? 'Trascina un invitato su un posto (o toccalo e poi tocca il posto). Trascina un invitato seduto su un altro posto per scambiarli, o qui per liberarlo. I tavoli sono disposti da La Stella.' : 'Trascina un invitato su un posto (o toccalo e poi tocca il posto), o un invitato seduto su un altro posto per scambiarli, o qui per liberarlo. Con ➤ Naviga trascini la mappa per muoverti; con ✋ Sposta tavoli trascini i tavoli.'}</p></aside>
+      <section class="sp-main"><div class="sp-bar noprint">${h.ro || h.fixed ? '' : `<button class="btn alt sm" data-spa="add" data-f="tondo">＋ Tavolo tondo <small>(8–12)</small></button><button class="btn alt sm" data-spa="add" data-f="rett">＋ Tavolo rettangolare</button><button class="btn sand sm" data-spa="auto">Assegna automaticamente</button><button class="btn alt sm" data-spa="reflow" title="Rimette in ordine i tavoli in sala">Riordina</button>`}<button class="btn alt sm" data-spa="det" title="Mostra o nasconde nomi ed esigenze accanto ai posti">${S.det ? '☑' : '☐'} Nomi ed esigenze</button>${h.print ? '<button class="btn alt sm" data-spa="print">🖨 Stampa</button>' : ''}${h.ro || h.fixed ? '' : `<span class="sp-tools" title="Strumento della mappa"><button data-spa="tool" data-v="pan" class="${S.tool === 'pan' ? 'on' : ''}" title="Puntatore: trascina per muoverti sulla mappa">➤ Naviga</button><button data-spa="tool" data-v="move" class="${S.tool === 'move' ? 'on' : ''}" title="Mano: trascina un tavolo per spostarlo">✋ Sposta tavoli</button></span>`}<span class="sp-zoom" title="Zoom (anche Ctrl + rotellina)"><button data-spa="zout">−</button><b id="sp-zl">${Math.round(S.zoom * 100)}%</b><button data-spa="zin">＋</button><button data-spa="zfit">Adatta</button></span><span class="sp-stats" id="sp-stats">${statsHtml(h)}</span></div>
+      <div class="sp-canvas tool-${h.fixed || h.ro ? 'pan' : S.tool}" id="sp-canvas"><div class="sp-zw" id="sp-zw" style="width:${w * S.zoom}px;height:${ht * S.zoom}px"><div class="sp-room" id="sp-room" style="width:${w}px;height:${ht}px;transform:scale(${S.zoom})">${roomHtml(h)}</div></div></div></section></div>`;
   }
   function refresh() {
     const h = H(), root = document.getElementById('sp-root'); if (!h || !root) return;
@@ -178,6 +178,7 @@ const SeatPlan = (() => {
     const t = h.tables.find(x => x.id === b.dataset.t), a = b.dataset.spa;
     if (a === 'tab') { S.tab = b.dataset.v; refresh(); return; }
     if (a === 'print') { window.print(); return; }
+    if (a === 'tool') { S.tool = b.dataset.v; const cv = document.getElementById('sp-canvas'); if (cv) { cv.classList.toggle('tool-pan', S.tool === 'pan'); cv.classList.toggle('tool-move', S.tool === 'move'); } document.querySelectorAll('.sp-tools button').forEach(x => x.classList.toggle('on', x.dataset.v === S.tool)); return; }
     if (a === 'det') { S.det = !S.det; refresh(); return; }       // solo visualizzazione: le posizioni non cambiano
     if (a === 'zin' || a === 'zout' || a === 'zfit') { S.auto = a === 'zfit'; setZoom(a === 'zin' ? S.zoom + .1 : a === 'zout' ? S.zoom - .1 : fitZoom(h)); return; }
     if (h.ro || h.fixed) return;
@@ -198,7 +199,8 @@ const SeatPlan = (() => {
     drag = { x0: e.clientX, y0: e.clientY, on: false, id: e.pointerId };
     if (seat && !h.ro) Object.assign(drag, { kind: 'guest', gid: seat.dataset.g, src: seat });
     else if (chip && !h.ro) Object.assign(drag, { kind: 'guest', gid: chip.dataset.g, src: chip });
-    else if (th && !h.ro && !h.fixed) { const t = h.tables.find(x => x.id === th.dataset.tdrag); Object.assign(drag, { kind: 'table', t, tx: t.x, ty: t.y, el: root.querySelector(`[data-tbl="${t.id}"]`) }); S.selT !== t.id && (S.selT = t.id); }
+    else if (th && !h.ro && !h.fixed && S.tool === 'move') { const t = h.tables.find(x => x.id === th.dataset.tdrag); Object.assign(drag, { kind: 'table', t, tx: t.x, ty: t.y, el: root.querySelector(`[data-tbl="${t.id}"]`) }); S.selT !== t.id && (S.selT = t.id); }
+    else if (!emptySeat && e.target.closest('#sp-canvas')) { const cv = document.getElementById('sp-canvas'); Object.assign(drag, { kind: 'pan', cv, sl: cv.scrollLeft, st: cv.scrollTop }); }
     else drag.kind = emptySeat ? 'seatclick' : 'none';
     drag.emptySeat = emptySeat; drag.chip = chip; drag.seat = seat;
     document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', cancel);
@@ -211,9 +213,11 @@ const SeatPlan = (() => {
       drag.on = true; document.body.classList.add('sp-dragging');
       if (drag.kind === 'guest') { const h = H(), g = h.guests.find(x => x.id === drag.gid); drag.ghost = document.createElement('div'); drag.ghost.className = 'sp-ghost'; drag.ghost.textContent = full(g); document.body.appendChild(drag.ghost); drag.src.classList.add('lifted'); }
       else if (drag.kind === 'table' && drag.el) drag.el.classList.add('dragging');
+      else if (drag.kind === 'pan') document.body.classList.add('sp-panning');
     }
     e.preventDefault();
     const cv = document.getElementById('sp-canvas');
+    if (drag.kind === 'pan') { drag.cv.scrollLeft = drag.sl - dx; drag.cv.scrollTop = drag.st - dy; return; }
     if (drag.kind === 'guest') {
       drag.ghost.style.left = e.clientX + 12 + 'px'; drag.ghost.style.top = e.clientY + 8 + 'px';
       document.querySelectorAll('.sp-seat.over,.sp-tbl.over').forEach(x => x.classList.remove('over'));
@@ -224,12 +228,13 @@ const SeatPlan = (() => {
       drag.nx = Math.max(0, Math.round(drag.tx + dx / S.zoom)); drag.ny = Math.max(0, Math.round(drag.ty + dy / S.zoom)); drag.el.style.left = drag.nx + (+drag.el.dataset.ox || 0) + 'px'; drag.el.style.top = drag.ny + (+drag.el.dataset.oy || 0) + 'px';
     }
   }
-  function finish() { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', cancel); document.body.classList.remove('sp-dragging'); document.querySelectorAll('.sp-seat.over,.sp-tbl.over,.lifted').forEach(x => x.classList.remove('over', 'lifted')); if (drag && drag.ghost) drag.ghost.remove(); drag = null; }
+  function finish() { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', cancel); document.body.classList.remove('sp-dragging', 'sp-panning'); document.querySelectorAll('.sp-seat.over,.sp-tbl.over,.lifted').forEach(x => x.classList.remove('over', 'lifted')); if (drag && drag.ghost) drag.ghost.remove(); drag = null; }
   function cancel() { finish(); refresh(); }
   function up(e) {
     const d = drag, h = H(); if (!d || !h) { finish(); return; }
     const el = document.elementFromPoint(e.clientX, e.clientY); finish();
     if (d.on) {
+      if (d.kind === 'pan') return;
       if (d.kind === 'table') { d.t.x = d.nx ?? d.t.x; d.t.y = d.ny ?? d.t.y; commit(h); return; }
       if (d.kind === 'guest') {
         const s = el && el.closest('.sp-seat'), tb = el && el.closest('.sp-tbl'), list = el && el.closest('.sp-list');
