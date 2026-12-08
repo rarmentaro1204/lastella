@@ -78,6 +78,7 @@ function render(top = true) {
   $('#side').innerHTML = sideHtml(E);
   $('#main').innerHTML = html;
   document.title = (E ? evName(E) + ' · ' : '') + 'La Stella · Gestionale eventi';
+  if (typeof liveRefresh === 'function') liveRefresh();
   if (ROUTE.view === 'settings' && CLOUD) syncTeam();
   if (top) window.scrollTo(0, 0);
 }
@@ -116,6 +117,7 @@ function eventShell(E) {
     <select data-b="stato" data-hook="stato" data-r title="Stato pratica">${['Preventivo', 'Confermato', 'Definizione menù', 'Allestimenti', 'Pronto', 'Concluso', 'Annullato'].map(s => `<option ${E.stato === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
     ${typeof portalNew === 'function' && portalNew(E) ? `<a class="pill ok" href="#/${evUrl('evento', 'portale')}" title="Il cliente ha modificato le sue scelte">🔔 Modificato dal cliente</a>` : ''}
     ${cust.length ? `<a class="pill warn" id="hd-cust" href="#/${evUrl('economics')}" title="Vedi le customizzazioni">⚠ ${cust.length} customizzazioni</a>` : ''}</div></div>
+    <div class="live-btns noprint"><button class="btn alt" data-act="live-org">⚙ Organizza live</button><button class="btn sand" data-act="live-start">🎭 Si va in scena</button></div>
     ${AUTH.cucina ? '' : `<div class="tot"><small>Totale stimato (iva incl.)</small><strong id="hd-total">${eur(q.totale)}</strong></div>`}</div>`;
   const body = (VIEWS[sec.k] || (() => ''))(E);
   const ro = AUTH.cucina && !['ricettario', 'servizio'].includes(ROUTE.sec);
