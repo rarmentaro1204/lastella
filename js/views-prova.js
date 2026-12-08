@@ -30,47 +30,99 @@ ACTIONS['prova-print'] = () => {
   w.document.close();
 };
 
-/* ---------------------------------------------------------------- MENÙ PERSONALIZZATO (aziende) */
-/* modello = { nome, descr, prezzo, sezioni: [{ nome, items: [idRicetta] }] } — stesso formato nell'evento (E.custom) e nella libreria (settings.customMenus) */
+/* ---------------------------------------------------------------- MENÙ PERSONALIZZATO (aziende) · costruttore */
+/* modello = { nome, prezzo, sezioni: [{ nome, items: [idRicetta] }] } — stesso formato nell'evento (E.custom) e nella libreria (settings.customMenus) */
+const CMB = { act: {}, q: '', sec: '', lib: 0 };
+const CM_PRESETS = ['Antipasto', 'Entrée', 'Primo', 'Secondo', 'Formaggi', 'Dolce', 'Caffè e piccola pasticceria'];
 const cmCtx = ctx => (ctx === 'e' ? curEvent().custom : S.settings.customMenus[+ctx.slice(2)]);
+const cmCat = ctx => (ctx === 'e' ? catalogFor(curEvent()) : catalogByYear(ROUTE.year || new Date().getFullYear()));
 const cmAttr = (ctx, path) => (ctx === 'e' ? `data-b="custom.${path}"` : `data-s data-b="customMenus.${ctx.slice(2)}.${path}"`);
-function cmPicker(C0, ctx, si) {
-  const groups = rlibGroups(C0);
-  return `<div class="row noprint" style="gap:6px;margin-top:6px"><select id="cmsel-${ctx}-${si}" style="flex:1;min-width:200px"><option value="">＋ Richiama una ricetta esistente…</option>${groups.map(([n, arr]) => `<optgroup label="${esc(n)}">${arr.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</optgroup>`).join('')}</select><button class="btn sm alt" data-act="cm-rec-add" data-ctx="${ctx}" data-si="${si}">Aggiungi</button></div>`;
+const cmId = ctx => 'mb-' + ctx.replace(':', '_');
+const cmActive = (ctx, M) => Math.max(0, Math.min(CMB.act[ctx] ?? 0, (M.sezioni || []).length - 1));
+function cmPickList(C0, ctx, M) {
+  const IDX = recipeIndexOf(C0), act = cmActive(ctx, M), cur = ((M.sezioni || [])[act] || {}).items || [], q = norm(CMB.q);
+  const used = new Map(); (M.sezioni || []).forEach((sz, i) => (sz.items || []).forEach(id => used.set(id, i)));
+  const groups = rlibGroups(C0).filter(([n]) => !CMB.sec || n.split(' · ')[0] === CMB.sec)
+    .map(([n, arr]) => [n, arr.filter(r => !q || norm(r.name + ' ' + (r.desc || '') + ' ' + n).includes(q))]).filter(([, a]) => a.length);
+  return groups.map(([n, arr]) => `<div class="mb-grp">${esc(n)}</div>${arr.map(r => { const on = cur.includes(r.id), elsewhere = !on && used.has(r.id);
+    return `<div class="mb-rec"><div class="nm">${esc(r.name)}${tagHtml(r)}<small>${elsewhere ? `già in «${esc(M.sezioni[used.get(r.id)].nome || 'portata ' + (used.get(r.id) + 1))}» · ` : ''}${esc(r.desc || '')}</small></div><button class="mb-add ${on ? 'in' : ''}" data-act="cm-pick" data-ctx="${ctx}" data-id="${esc(r.id)}" title="${on ? 'Togli dalla portata' : 'Aggiungi alla portata'}">${on ? '✓' : '+'}</button></div>`; }).join('')}`).join('')
+    || `<div class="mb-hint">Nessuna ricetta trovata${CMB.q ? ` per «${esc(CMB.q)}»` : ''}.</div>`;
 }
-function cmEditor(C0, ctx, M) {
-  const IDX = recipeIndexOf(C0), lib = ctx !== 'e';
-  return `<div class="fields">${lib ? `<div class="field"><label>Nome del menù</label><input type="text" ${cmAttr(ctx, 'nome')} value="${esc(M.nome || '')}"></div>` : `<div class="field"><label>Titolo del menù</label><input type="text" ${cmAttr(ctx, 'titolo')} value="${esc(M.titolo || '')}" placeholder="es. Cena aziendale · Natale"></div>`}
-    <div class="field"><label>Prezzo a persona (€, iva escl.)</label><input type="number" step="0.5" ${cmAttr(ctx, 'prezzo')} ${lib ? '' : 'data-r'} value="${M.prezzo === undefined ? '' : M.prezzo}"></div></div>
-    ${(M.sezioni || []).map((sz, si) => `<div class="card" style="margin-top:10px;background:#fcfbf9"><div class="row" style="gap:8px"><input type="text" style="flex:1" ${cmAttr(ctx, `sezioni.${si}.nome`)} value="${esc(sz.nome)}" placeholder="Nome della portata (es. Antipasto, Primo, Dolce)">
-      <button class="btn ghost sm" data-act="cm-sec-move" data-ctx="${ctx}" data-si="${si}" data-d="-1">↑</button><button class="btn ghost sm" data-act="cm-sec-move" data-ctx="${ctx}" data-si="${si}" data-d="1">↓</button><button class="btn ghost sm" data-act="cm-sec-del" data-ctx="${ctx}" data-si="${si}" title="Elimina la portata">✕</button></div>
-      ${(sz.items || []).map((id, ri) => `<div class="mini-row" style="margin-top:4px"><span style="flex:1">${esc((IDX[id] || {}).name || id + ' (ricetta non più in catalogo)')}</span><button class="btn ghost sm" data-act="cm-rec-del" data-ctx="${ctx}" data-si="${si}" data-ri="${ri}">✕</button></div>`).join('') || '<p class="muted small" style="margin:6px 0">Nessuna ricetta.</p>'}
-      ${cmPicker(C0, ctx, si)}</div>`).join('')}
-    <div style="margin-top:10px"><button class="btn sm alt" data-act="cm-sec-add" data-ctx="${ctx}">＋ Aggiungi portata</button></div>`;
+function cmBuilder(C0, ctx, M) {
+  const IDX = recipeIndexOf(C0), lib = ctx !== 'e', secs = M.sezioni || [], act = cmActive(ctx, M), nP = secs.reduce((a, s) => a + (s.items || []).length, 0);
+  const tops = [...new Set(rlibGroups(C0).map(([n]) => n.split(' · ')[0]))];
+  const course = (sz, si) => `<div class="mb-course ${si === act ? 'on' : ''}" data-act="cm-act" data-ctx="${ctx}" data-si="${si}">
+    <div class="ch"><span class="num">${si + 1}</span><input type="text" ${cmAttr(ctx, `sezioni.${si}.nome`)} value="${esc(sz.nome)}" placeholder="Nome della portata"><span class="pill">${(sz.items || []).length}</span>
+      <button class="re-x" data-act="cm-sec-move" data-ctx="${ctx}" data-si="${si}" data-d="-1" title="Sposta su" ${si ? '' : 'disabled'}>↑</button><button class="re-x" data-act="cm-sec-move" data-ctx="${ctx}" data-si="${si}" data-d="1" title="Sposta giù" ${si < secs.length - 1 ? '' : 'disabled'}>↓</button><button class="re-x" data-act="cm-sec-del" data-ctx="${ctx}" data-si="${si}" title="Elimina portata">✕</button></div>
+    <div class="dishes">${(sz.items || []).map((id, ri) => { const r = IDX[id]; return `<div class="mb-dish"><div class="nm">${esc(r ? r.name : id)}${r ? tagHtml(r) : ''}<small>${r ? esc(r.desc || '') : 'ricetta non più in catalogo'}</small></div><button class="re-x" data-act="cm-rec-move" data-ctx="${ctx}" data-si="${si}" data-ri="${ri}" data-d="-1" title="Prima" ${ri ? '' : 'disabled'}>↑</button><button class="re-x" data-act="cm-rec-del" data-ctx="${ctx}" data-si="${si}" data-ri="${ri}" title="Togli">✕</button></div>`; }).join('')
+      || `<div class="mb-hint">${si === act ? '→ Scegli i piatti dall\'elenco qui a fianco' : 'Clicca qui per riempire questa portata'}</div>`}</div></div>`;
+  return `<div class="mb" id="${cmId(ctx)}">
+    <div class="mb-pane"><div class="hd"><input type="text" class="mb-title" ${cmAttr(ctx, lib ? 'nome' : 'titolo')} value="${esc((lib ? M.nome : M.titolo) || '')}" placeholder="Nome del menù (es. Cena aziendale)">
+      <div class="mb-sum"><span class="pill">${secs.length} portate</span><span class="pill">${nP} piatti</span><label class="mb-price">€ a persona <input type="number" step="0.5" min="0" ${cmAttr(ctx, 'prezzo')} ${lib ? '' : 'data-r'} value="${M.prezzo === undefined ? '' : M.prezzo}" placeholder="0"></label></div></div>
+      <div class="bd">${secs.map(course).join('') || '<div class="empty" style="padding:24px">Il menù è vuoto: aggiungi la prima portata qui sotto.</div>'}
+        <div class="lbl2" style="margin:14px 0 6px">Aggiungi una portata</div><div class="mb-presets">${CM_PRESETS.map(n => `<button class="chip" data-act="cm-sec-add" data-ctx="${ctx}" data-nome="${n}">＋ ${n}</button>`).join('')}<button class="chip" data-act="cm-sec-add" data-ctx="${ctx}" data-nome="">＋ Altra</button></div></div></div>
+    <div class="mb-pane mb-picker"><div class="hd"><div class="lbl2">Aggiungi piatti a</div><div style="font-weight:700;font-size:16px;margin:2px 0 10px" id="${cmId(ctx)}-lbl">${secs.length ? esc(secs[act].nome || 'Portata ' + (act + 1)) : '— crea prima una portata'}</div>
+      <div class="mb-search"><input type="search" data-mbq="${ctx}" value="${esc(CMB.q)}" placeholder="Cerca un piatto o un ingrediente…"></div>
+      <div class="chips" style="margin-top:10px"><button class="chip ${CMB.sec ? '' : 'on'}" data-act="cm-filter" data-ctx="${ctx}" data-v="">Tutte</button>${tops.map(t => `<button class="chip ${CMB.sec === t ? 'on' : ''}" data-act="cm-filter" data-ctx="${ctx}" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
+      <div class="bd" id="${cmId(ctx)}-list">${cmPickList(C0, ctx, M)}</div></div></div>`;
 }
+/* ridisegna solo il costruttore, conservando lo scorrimento dell'elenco ricette */
+function cmRedraw(ctx) {
+  const el = document.getElementById(cmId(ctx)); if (!el) { rr(); return; }
+  const list = document.getElementById(cmId(ctx) + '-list'), y = list ? list.scrollTop : 0;
+  el.outerHTML = cmBuilder(cmCat(ctx), ctx, cmCtx(ctx));
+  const l2 = document.getElementById(cmId(ctx) + '-list'); if (l2) l2.scrollTop = y;
+  if (ctx === 'e' && typeof refreshHeader === 'function') refreshHeader();
+}
+const cmChanged = ctx => { save(); cmRedraw(ctx); };
+document.addEventListener('input', e => {
+  const t = e.target; if (!t.dataset || t.dataset.mbq === undefined) return;
+  CMB.q = t.value; const ctx = t.dataset.mbq, l = document.getElementById(cmId(ctx) + '-list'); if (l) l.innerHTML = cmPickList(cmCat(ctx), ctx, cmCtx(ctx));
+});
 function viewCustom(E) {
   const cu = E.custom, lib = S.settings.customMenus || [];
-  return `<div class="secthead"><div><h2>Menù personalizzato</h2><p>Per aziende e richieste fuori standard: costruisci il menù richiamando le ricette già in catalogo, ordinate per portata. Se attivo, le ricette vanno nel ricettario e il prezzo a persona entra nel preventivo.</p></div></div>
-  <div class="card"><div class="row" style="gap:20px"><label class="row" style="gap:8px"><input type="checkbox" data-b="custom.attivo" data-r ${cu.attivo ? 'checked' : ''}> <b>Usa un menù personalizzato per questo evento</b></label>
-    ${cu.attivo ? `<label class="row" style="gap:8px"><input type="checkbox" data-b="custom.sostituisce" data-r ${cu.sostituisce ? 'checked' : ''}> Al posto della proposta Diamante (prezzo solo a persona)</label>` : ''}</div></div>
-  ${cu.attivo ? `<div class="sp"></div><div class="card"><div class="row" style="gap:8px;margin-bottom:10px"><select id="cm-load" style="min-width:240px"><option value="">Parti da un modello aziende…</option>${lib.map((m, i) => `<option value="${i}">${esc(m.nome || 'Senza nome')}</option>`).join('')}</select><button class="btn sm alt" data-act="cm-load">Carica</button>
-    <button class="btn sm alt right" data-act="cm-save-lib">＋ Salva nei modelli aziende</button></div>${cmEditor(C, 'e', cu)}
-    <div class="field" style="margin-top:10px"><label>Note</label><textarea data-b="custom.note">${esc(cu.note || '')}</textarea></div></div>` : ''}`;
+  return `<div class="secthead"><div><h2>Menù personalizzato</h2><p>Per aziende e richieste fuori standard: crea le portate, poi scegli i piatti dal catalogo con un clic. Le ricette vanno nel ricettario e il prezzo a persona entra nel preventivo.</p></div></div>
+  <div class="card"><div class="row" style="gap:26px"><label class="switch"><input type="checkbox" data-b="custom.attivo" data-r ${cu.attivo ? 'checked' : ''}> Usa un menù personalizzato per questo evento</label>
+    ${cu.attivo ? `<label class="switch"><input type="checkbox" data-b="custom.sostituisce" data-r ${cu.sostituisce ? 'checked' : ''}> Al posto della proposta Diamante <span class="muted small" style="font-weight:400">(prezzo solo a persona)</span></label>` : ''}</div>
+    ${cu.attivo ? `<div class="row" style="margin-top:16px;gap:8px"><span class="lbl2">Parti da un modello</span>${lib.map((m, i) => `<button class="chip" data-act="cm-load" data-i="${i}">${esc(m.nome || 'Senza nome')}</button>`).join('') || '<span class="muted small">nessun modello ancora (Catalogo → Menù aziende)</span>'}<button class="btn sm alt right" data-act="cm-save-lib">Salva come modello</button></div>` : ''}</div>
+  ${cu.attivo ? `<div class="sp"></div>${cmBuilder(C, 'e', cu)}<div class="sp"></div><div class="card"><div class="field"><label>Note sul menù</label><textarea data-b="custom.note" placeholder="es. servizio al piatto, pausa caffè alle 16">${esc(cu.note || '')}</textarea></div></div>` : ''}`;
 }
-const cmNewSec = () => ({ nome: '', items: [] });
-ACTIONS['cm-sec-add'] = el => { const M = cmCtx(el.dataset.ctx); (M.sezioni = M.sezioni || []).push(cmNewSec()); save(); rr(); };
-ACTIONS['cm-sec-del'] = el => { if (!confirm('Eliminare la portata?')) return; cmCtx(el.dataset.ctx).sezioni.splice(+el.dataset.si, 1); save(); rr(); };
-ACTIONS['cm-sec-move'] = el => { const a = cmCtx(el.dataset.ctx).sezioni, i = +el.dataset.si, j = i + +el.dataset.d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; save(); rr(); };
-ACTIONS['cm-rec-add'] = el => { const v = document.getElementById(`cmsel-${el.dataset.ctx}-${el.dataset.si}`).value; if (!v) return; const sz = cmCtx(el.dataset.ctx).sezioni[+el.dataset.si]; if (!sz.items.includes(v)) sz.items.push(v); save(); rr(); };
-ACTIONS['cm-rec-del'] = el => { cmCtx(el.dataset.ctx).sezioni[+el.dataset.si].items.splice(+el.dataset.ri, 1); save(); rr(); };
-ACTIONS['cm-load'] = () => {
-  const E = curEvent(), i = document.getElementById('cm-load').value; if (i === '') return; const m = S.settings.customMenus[+i];
-  Object.assign(E.custom, { titolo: m.nome || '', prezzo: m.prezzo === undefined ? '' : m.prezzo, sezioni: clone(m.sezioni || []) }); save(); rr(); toast('Modello caricato');
+/* libreria dei modelli (Catalogo → Menù aziende) */
+function cmLibrary(C0) {
+  const lib = S.settings.customMenus || [], i = Math.min(CMB.lib, lib.length - 1), M = lib[i];
+  const card = (m, k) => { const n = (m.sezioni || []).reduce((a, s) => a + (s.items || []).length, 0); return `<div class="mb-libc ${k === i ? 'on' : ''}" data-act="cm-lib-sel" data-i="${k}"><b>${esc(m.nome || 'Senza nome')}</b><span>${(m.sezioni || []).length} portate · ${n} piatti${m.prezzo ? ' · € ' + m.prezzo + ' a persona' : ''}</span></div>`; };
+  return `<div class="secthead" style="margin-bottom:12px"><div><h3>Menù per aziende</h3><p>Modelli pronti da usare negli eventi (Menù → Menù personalizzato → «Parti da un modello»).</p></div></div>
+    <div class="mb-lib">${lib.map(card).join('')}<div class="mb-libc" data-act="cm-lib-add" style="border-style:dashed;text-align:center"><b style="color:var(--sand);font-size:22px">＋</b><span>Nuovo menù</span></div></div>
+    ${M ? `<div class="row" style="margin-bottom:10px"><span class="lbl2">Stai modificando</span><b>${esc(M.nome || 'Senza nome')}</b><span class="right row" style="gap:6px"><button class="btn sm alt" data-act="cm-lib-dup" data-i="${i}">Duplica</button><button class="btn sm danger" data-act="cm-lib-del" data-i="${i}">Elimina</button></span></div>${cmBuilder(C0, 'l:' + i, M)}` : '<div class="empty">Nessun modello: crea il primo con «＋ Nuovo menù».</div>'}`;
+}
+ACTIONS['cm-act'] = (el, ev) => {
+  const ctx = el.dataset.ctx, si = +el.dataset.si; if (CMB.act[ctx] === si) return; CMB.act[ctx] = si;
+  if (ev && ev.target.closest('input')) { document.querySelectorAll(`#${cmId(ctx)} .mb-course`).forEach((c, k) => c.classList.toggle('on', k === si)); const M = cmCtx(ctx), l = document.getElementById(cmId(ctx) + '-list'), lb = document.getElementById(cmId(ctx) + '-lbl'); if (l) l.innerHTML = cmPickList(cmCat(ctx), ctx, M); if (lb) lb.textContent = M.sezioni[si].nome || 'Portata ' + (si + 1); return; }
+  cmRedraw(ctx);
+};
+ACTIONS['cm-filter'] = el => { CMB.sec = el.dataset.v; cmRedraw(el.dataset.ctx); };
+ACTIONS['cm-sec-add'] = el => { const ctx = el.dataset.ctx, M = cmCtx(ctx); (M.sezioni = M.sezioni || []).push({ nome: el.dataset.nome || '', items: [] }); CMB.act[ctx] = M.sezioni.length - 1; cmChanged(ctx); if (!el.dataset.nome) setTimeout(() => { const i = document.querySelector(`#${cmId(ctx)} .mb-course.on input`); if (i) i.focus(); }, 0); };
+ACTIONS['cm-sec-del'] = (el, ev) => { ev.stopPropagation(); const M = cmCtx(el.dataset.ctx), sz = M.sezioni[+el.dataset.si]; if ((sz.items || []).length && !confirm(`Eliminare la portata «${sz.nome || 'senza nome'}» con i suoi ${sz.items.length} piatti?`)) return; M.sezioni.splice(+el.dataset.si, 1); cmChanged(el.dataset.ctx); };
+ACTIONS['cm-sec-move'] = (el, ev) => { ev.stopPropagation(); const ctx = el.dataset.ctx, a = cmCtx(ctx).sezioni, i = +el.dataset.si, j = i + +el.dataset.d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; CMB.act[ctx] = j; cmChanged(ctx); };
+ACTIONS['cm-pick'] = el => {
+  const ctx = el.dataset.ctx, M = cmCtx(ctx); M.sezioni = M.sezioni || [];
+  if (!M.sezioni.length) { M.sezioni.push({ nome: 'Portata 1', items: [] }); CMB.act[ctx] = 0; }
+  const sz = M.sezioni[cmActive(ctx, M)], i = sz.items.indexOf(el.dataset.id); i < 0 ? sz.items.push(el.dataset.id) : sz.items.splice(i, 1); cmChanged(ctx);
+};
+ACTIONS['cm-rec-del'] = (el, ev) => { ev.stopPropagation(); cmCtx(el.dataset.ctx).sezioni[+el.dataset.si].items.splice(+el.dataset.ri, 1); cmChanged(el.dataset.ctx); };
+ACTIONS['cm-rec-move'] = (el, ev) => { ev.stopPropagation(); const a = cmCtx(el.dataset.ctx).sezioni[+el.dataset.si].items, i = +el.dataset.ri, j = i + +el.dataset.d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; cmChanged(el.dataset.ctx); };
+ACTIONS['cm-load'] = el => {
+  const E = curEvent(), m = S.settings.customMenus[+el.dataset.i]; if ((E.custom.sezioni || []).length && !confirm(`Sostituire il menù attuale con «${m.nome}»?`)) return;
+  Object.assign(E.custom, { titolo: m.nome || '', prezzo: m.prezzo === undefined ? '' : m.prezzo, sezioni: clone(m.sezioni || []) }); CMB.act.e = 0; save(); rr(); toast('Modello caricato: puoi modificarlo liberamente');
 };
 ACTIONS['cm-save-lib'] = () => {
   const E = curEvent(), cu = E.custom, nome = prompt('Nome del modello (es. Cena aziendale classica):', cu.titolo || ''); if (!nome) return;
-  (S.settings.customMenus = S.settings.customMenus || []).push({ id: uid(), nome, prezzo: cu.prezzo, sezioni: clone(cu.sezioni || []) }); save(); toast('Salvato nei modelli aziende (Catalogo → Menù aziende)'); rr();
+  (S.settings.customMenus = S.settings.customMenus || []).push({ id: uid(), nome, prezzo: cu.prezzo, sezioni: clone(cu.sezioni || []) }); save(); toast('Salvato nei modelli (Catalogo → Menù aziende)'); rr();
 };
+ACTIONS['cm-lib-sel'] = el => { CMB.lib = +el.dataset.i; rr(); };
+ACTIONS['cm-lib-add'] = () => { const lib = (S.settings.customMenus = S.settings.customMenus || []); lib.push({ id: uid(), nome: 'Nuovo menù aziende', prezzo: '', sezioni: ['Antipasto', 'Primo', 'Secondo', 'Dolce'].map(nome => ({ nome, items: [] })) }); CMB.lib = lib.length - 1; CMB.act['l:' + CMB.lib] = 0; save(); rr(); setTimeout(() => { const t = document.querySelector('.mb-title'); if (t) { t.focus(); t.select(); } }, 0); };
+ACTIONS['cm-lib-dup'] = el => { const lib = S.settings.customMenus, m = clone(lib[+el.dataset.i]); m.id = uid(); m.nome = (m.nome || 'Menù') + ' (copia)'; lib.push(m); CMB.lib = lib.length - 1; save(); rr(); };
+ACTIONS['cm-lib-del'] = el => { const lib = S.settings.customMenus, m = lib[+el.dataset.i]; if (!confirm(`Eliminare il modello «${m.nome}»? Gli eventi che l'hanno già usato non cambiano.`)) return; lib.splice(+el.dataset.i, 1); CMB.lib = 0; save(); rr(); };
 
 /* ---------------------------------------------------------------- PROVE MENÙ · calendario e riepilogo di tutte le degustazioni */
 const PV = { y: new Date().getFullYear(), m: new Date().getMonth(), day: '' };

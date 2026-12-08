@@ -200,7 +200,7 @@ function recipeCard(E, x) {
   const r = x.r, st = E.recipes[r.id], p = recipeProgress(st), d = recipeDone(st), porz = portionsOf(E, st);
   const pill = (ic, [a, b]) => `<span class="pill ${b && a === b ? 'ok' : ''}" title="">${ic} ${a}/${b}</span>`;
   return `<details class="rcp ${d.pct === 100 ? 'done' : ''}" data-k="${r.id}" ${UI.open.has(r.id) ? 'open' : ''}><summary><div class="rn">${esc(r.name)}${tagHtml(r)}<small>${esc(r.desc)}</small></div>
-    ${pill('🛒', p.ing)}${pill('🥣', p.semi)}${pill('🍽', p.asm)}<div class="progress" style="width:90px"><i style="width:${d.pct}%"></i></div><b style="width:38px;text-align:right">${d.pct}%</b></summary>
+    ${AUTH.cucina || !recipePath(catalogYear(E), r.id.replace(/^(pv|cm|ex)-/, '')) ? '' : `<button class="btn sm alt noprint" data-act="re-open-id" data-y="${catalogYear(E)}" data-id="${esc(r.id)}" title="Modifica la scheda nel catalogo">✎</button>`}${pill('🛒', p.ing)}${pill('🥣', p.semi)}${pill('🍽', p.asm)}<div class="progress" style="width:90px"><i style="width:${d.pct}%"></i></div><b style="width:38px;text-align:right">${d.pct}%</b></summary>
     <div class="body rsheet"><div style="grid-column:1/-1"><h4>1 · Ingredienti <span class="muted small">quantità a persona, compreso lo scarto</span></h4>${ingTable(r.id, st.ing, porz)}</div>
     <div><h4>2 · Lavorazioni</h4>${procSteps(r.proc)}</div><div><h4>3 · Semilavorato</h4>${ckList(r.id, 'semi', st.semi, porz, false)}</div><div><h4>4 · Impiattamento</h4>${ckList(r.id, 'asm', st.asm, porz, false)}</div>
     ${(r.alts || []).length ? `<div style="grid-column:1/-1"><h4>⚠ Alternative per esigenze</h4>${(r.alts || []).map(a => `<div class="small" style="margin:2px 0">${esc(a)}</div>`).join('')}</div>` : ''}

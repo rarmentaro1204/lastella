@@ -167,15 +167,8 @@ document.addEventListener('change', e => {
 
 /* ---------------------------------------------------------------- CATALOGO MENÙ PER ANNO */
 const CAT_TABS = [['aperitivo', 'Aperitivo · isole'], ['tavola', 'A tavola'], ['dolci', 'Dolci e lounge'], ['bevande', 'Bevande'], ['allestimenti', 'Allestimenti'], ['aziende', 'Menù aziende']];
-function recEditor(base, arr, i, r, noActions) {
-  const path = `${base}.${i}`;
-  return `<details class="cedit" data-k="${path}" ${UI.open.has(path) ? 'open' : ''}><summary><span style="flex:1">${esc(r.name)}${tagHtml(r)}</span>${noActions ? '' : `<button class="btn ghost sm" data-act="cat-move" data-path="${base}" data-i="${i}" data-d="-1" title="Su">↑</button><button class="btn ghost sm" data-act="cat-move" data-path="${base}" data-i="${i}" data-d="1" title="Giù">↓</button>${delBtn(base, i)}`}</summary>
-    <div class="fields" style="margin-top:12px">${tin('Nome del piatto', `${path}.name`, r.name, { w2: 1 })}${tin('Etichette (vegano, vegetariano…)', `${path}.tags`, (r.tags || []).join(', '), { ph: 'separate da virgola' }).replace('data-s data-b', 'data-csv data-s data-b')}
-      <div class="field wide"><label>Descrizione (come appare nel menù)</label><input type="text" ${sb(`${path}.desc`)} value="${esc(r.desc || '')}"></div></div>
-    <div class="grid g3" style="margin-top:8px">${tarea('Materie prime (una per riga: Nome | quantità a persona | unità | scarto %)', `${path}.ing`, r.ing)}${tarea('Semilavorati (una per riga)', `${path}.semi`, r.semi)}${tarea('Composizione del piatto (una per riga)', `${path}.asm`, r.asm)}</div>
-    <div class="grid g2" style="margin-top:8px">${tarea('Lavorazioni / procedimento (una fase per riga)', `${path}.proc`, r.proc || '', 'text', { wide: 1 })}${tarea('Alternative per esigenze (una per riga: «Celiachia: sostituire con…»)', `${path}.alts`, r.alts || [])}</div></details>`;
-}
-const recList = (base, arr) => (arr || []).map((r, i) => recEditor(base, arr, i, r)).join('') + `<div style="margin-top:8px">${addBtn(base, 'recipe', '＋ Aggiungi piatto')}</div>`;
+function recEditor(base, arr, i, r, noActions) { return `<div class="rtiles">${recTile(`${base}.${i}`, r, { noActions })}</div>`; }
+const recList = (base, arr) => `<div class="rtiles">${(arr || []).map((r, i) => recTile(`${base}.${i}`, r, { base, i })).join('')}<div class="rtile new" data-act="re-new" data-path="${base}"><b>＋</b>Nuovo piatto</div></div>`;
 const strList = (base, arr, label) => `<div class="card"><h4 style="margin-bottom:8px">${label}</h4>${(arr || []).map((x, i) => `<div class="mini-row"><input type="text" style="flex:1" ${sb(`${base}.${i}`)} value="${esc(x)}">${delBtn(base, i, '✕')}</div>`).join('')}${addBtn(base, 'str', '＋ Aggiungi')}</div>`;
 
 function viewCatalog() {
@@ -204,9 +197,7 @@ function viewCatalog() {
     <h3 style="margin:22px 0 10px">Torta da taglio (sempre inclusa)</h3>${recEditor(b, null, 'torta', C.torta, true)}
     <h3 style="margin:22px 0 10px">Lounge bar · dolci e piccola pasticceria</h3>${recList(`${b}.lounge.dolci`, C.lounge.dolci)}
     <div class="grid g3" style="margin-top:16px"><div class="card">${tarea('Brindisi', `${b}.brindisi`, C.brindisi, 'text')}</div><div class="card">${tarea('Amari', `${b}.lounge.amari`, C.lounge.amari, 'text')}</div><div class="card">${tarea('Vermouth corner', `${b}.lounge.vermouth`, C.lounge.vermouth, 'text')}</div></div>`;
-  else if (tab === 'aziende') body = `<div class="row" style="margin-bottom:10px"><h3>Menù per aziende</h3><span class="right"><button class="btn sm" data-act="cm-lib-add">＋ Nuovo menù</button></span></div>
-    <p class="hint" style="margin-bottom:10px">Modelli di menù personalizzati, costruiti richiamando le ricette del catalogo ${y}. In un evento: Menù → Menù personalizzato → «Parti da un modello».</p>
-    ${(S.settings.customMenus || []).map((m, i) => `<div class="card" style="margin-bottom:12px"><div class="row"><h4 style="flex:1">${esc(m.nome || 'Senza nome')}</h4><button class="btn ghost sm" data-act="cm-lib-del" data-i="${i}">Elimina</button></div>${cmEditor(C, 'l:' + i, m)}</div>`).join('') || '<div class="empty">Nessun modello: creane uno o salvalo da un evento.</div>'}`;
+  else if (tab === 'aziende') body = cmLibrary(C);
   else if (tab === 'bevande') body = `<h3 style="margin-bottom:10px">Buvette d'aperitivo</h3><div class="card">${tin('Bollicina inclusa', `${b}.buvette.bollicina`, C.buvette.bollicina)}</div>
     <div class="grid g3" style="margin-top:12px">${strList(`${b}.buvette.cocktail`, C.buvette.cocktail, 'Cocktail d\'aperitivo (uno a scelta)')}${strList(`${b}.buvette.succhi`, C.buvette.succhi, 'Succhi di frutta')}${strList(`${b}.buvette.fissi`, C.buvette.fissi || [], 'Sempre inclusi (analcolici, acqua)')}</div>
     <h4 style="margin:16px 0 8px">Personalizzazioni buvette (quotazione separata)</h4><div class="grid g4">${Object.keys(C.buvette.extra).map(g => strList(`${b}.buvette.extra.${g}`, C.buvette.extra[g], g)).join('')}</div>
@@ -220,8 +211,16 @@ function viewCatalog() {
   return head + `<div class="sp"></div>${body}`;
 }
 ACTIONS['cat-newyear'] = () => {
-  const ys = Object.keys(S.settings.catalogs).map(Number), y = Math.max(...ys) + 1;
-  S.settings.catalogs[y] = clone(S.settings.catalogs[Math.max(...ys)]); save(); go(`catalog/${y}/aperitivo`); toast(`Catalogo ${y} creato come copia del ${y - 1}: aggiornalo con il nuovo menù`);
+  const ys = Object.keys(S.settings.catalogs).map(Number).sort((a, b) => a - b), next = Math.max(...ys, new Date().getFullYear()) + 1;
+  openModal(`<h3>Nuovo catalogo</h3><p class="muted" style="margin-top:-6px">Il nuovo anno parte come copia di un catalogo esistente: poi aggiorni solo ciò che cambia.</p>
+    <div class="fields" style="margin-top:14px"><div class="field"><label>Anno del nuovo menù</label><input type="number" id="ny-y" value="${next}" min="2020" max="2100"></div>
+    <div class="field"><label>Copia da</label><select id="ny-src">${ys.map(y => `<option ${y === ys[ys.length - 1] ? 'selected' : ''}>${y}</option>`).join('')}</select></div></div>
+    <div class="acts"><button class="btn alt" data-act="modal-close">Annulla</button><button class="btn" data-act="cat-newyear-go">Crea catalogo</button></div>`);
+};
+ACTIONS['cat-newyear-go'] = () => {
+  const y = +$('#ny-y').value, src = +$('#ny-src').value; if (!y) return;
+  if (S.settings.catalogs[y] && !confirm(`Il catalogo ${y} esiste già: sostituirlo con la copia del ${src}?`)) return;
+  S.settings.catalogs[y] = clone(S.settings.catalogs[src]); save(); closeModal(); go(`catalog/${y}/aperitivo`); toast(`Catalogo ${y} creato dal ${src}: aggiorna i piatti che cambiano`);
 };
 
 /* ---------------------------------------------------------------- 40 EVENTI DI ESEMPIO (dati dimostrativi deterministici) */
@@ -357,7 +356,7 @@ function viewRicettarioLib() {
   const groups = rlibGroups(C), top = [...new Set(groups.map(([n]) => n.split(' · ')[0]))];
   const body = groups.filter(([n]) => !RL.sec || n.split(' · ')[0] === RL.sec).map(([n, arr]) => {
     const f = arr.filter(r => !q || norm(r.name + ' ' + (r.desc || '') + ' ' + (r.ing || []).map(x => parseIng(x).n).join(' ')).includes(q)); if (!f.length) return '';
-    return `<div class="secbar"><h3>${esc(n)}</h3><span class="muted small">${f.length} ricette</span></div>${f.map(r => `<details class="rcp"><summary><div class="rn">${esc(r.name)}${tagHtml(r)}<small>${esc(r.desc || '')}</small></div></summary>
+    return `<div class="secbar"><h3>${esc(n)}</h3><span class="muted small">${f.length} ricette</span></div>${f.map(r => `<details class="rcp"><summary><div class="rn">${esc(r.name)}${tagHtml(r)}<small>${esc(r.desc || '')}</small></div>${AUTH.cucina ? '' : `<button class="btn sm alt" data-act="re-open-id" data-y="${y}" data-id="${esc(r.id)}">✎ Modifica</button>`}</summary>
       <div class="body rsheet"><div style="grid-column:1/-1"><h4>1 · Ingredienti <span class="muted small">quantità a persona, compreso lo scarto</span></h4>${libIng(r)}</div>
       <div><h4>2 · Lavorazioni</h4>${procSteps(r.proc)}</div><div><h4>3 · Semilavorato</h4><ul class="small">${(r.semi || []).map(x => `<li>${esc(x)}</li>`).join('') || '<li class="muted">—</li>'}</ul></div><div><h4>4 · Impiattamento</h4><ul class="small">${(r.asm || []).map(x => `<li>${esc(x)}</li>`).join('') || '<li class="muted">—</li>'}</ul></div>
       ${(r.alts || []).length ? `<div style="grid-column:1/-1"><h4>⚠ Alternative per esigenze</h4>${r.alts.map(a => `<div class="small" style="margin:2px 0">${esc(a)}</div>`).join('')}</div>` : ''}</div></details>`).join('')}`;
@@ -380,7 +379,5 @@ function dataCard() {
       <li><b>Backup</b>: scarica regolarmente il file JSON qui sotto, è la tua assicurazione.</li></ul>` : '<p class="muted small">Modalità locale: i dati sono solo nel browser di questo computer. Scarica il backup qui sotto.</p>'}</div>`;
 }
 
-ACTIONS['cm-lib-add'] = () => { (S.settings.customMenus = S.settings.customMenus || []).push({ id: uid(), nome: 'Nuovo menù aziende', prezzo: '', sezioni: [{ nome: 'Antipasto', items: [] }, { nome: 'Primo', items: [] }, { nome: 'Secondo', items: [] }, { nome: 'Dolce', items: [] }] }); save(); rr(); };
-ACTIONS['cm-lib-del'] = el => { if (!confirm('Eliminare il modello?')) return; S.settings.customMenus.splice(+el.dataset.i, 1); save(); rr(); };
 
 ACTIONS['cat-std'] = () => { const n = applyStdQuantities(catalogByYear(ROUTE.year)); save(); rr(); toast(n ? `Quantità standard inserite in ${n} materie prime: valori indicativi, rivedili con lo chef` : 'Tutte le materie prime hanno già una quantità'); };
